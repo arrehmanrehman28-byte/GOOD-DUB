@@ -1,0 +1,72 @@
+{
+  "dubWavSha256": "ff723500fdddb3e54c044800d5d8b3d14da0b7a4434dfb52025e36e1b54d1d1f",
+  "lines": 10,
+  "profile": "contract-smoke",
+  "projectJson": "ddd7c486b2d42f3536e94631b11dc9cc2d2502c083247f245be66a3565ad24e2",
+  "qaReport": {
+    "G1": {
+      "detail": "no back-transcription WER measurements",
+      "status": "unmeasured",
+      "value": null
+    },
+    "G2": {
+      "detail": "no sound-similarity measurements",
+      "status": "unmeasured",
+      "value": null
+    },
+    "G3": {
+      "detail": "SQUIM subjective weights are CC-BY-NC; use the human spot-check list",
+      "status": "human",
+      "value": {
+        "spotcheckLines": [
+          0,
+          1
+        ]
+      }
+    },
+    "G4": {
+      "detail": "≤1.25x on ≥85% of lines; never >1.35x",
+      "status": "pass",
+      "value": {
+        "max": 0.9,
+        "within": 1.0
+      }
+    },
+    "G5": {
+      "detail": "BS.1770 LUFS/dBTP not measured",
+      "status": "unmeasured",
+      "value": {
+        "lufs": null,
+        "truePeak": null
+      }
+    },
+    "G6": {
+      "detail": "0 overlaps, 0 clipped words",
+      "status": "pass",
+      "value": {
+        "clippedWords": 0,
+        "overlaps": 0
+      }
+    },
+    "G7": {
+      "detail": "≤15% lines need a human; every flag has a fixer",
+      "status": "pass",
+      "value": {
+        "allFixable": true,
+        "flagged": 0,
+        "ratio": 0.0
+      }
+    },
+    "G8": {
+      "detail": "100% of takes carry seed + settings",
+      "status": "pass",
+      "value": {
+        "takes": 10,
+        "withSeedAndSettings": 10
+      }
+    }
+  },
+  "seed": 41231,
+  "srtSha256": "3bf61d09ef11bd3c766d420d6c2af25ea16fc7dceecaa40ad726e47c542197fc",
+  "takesZipSha256": "e4c91a5c4447d59acbd05d1b0a02ddb76aefd746fcae8589a53301517b4e910b"
+}

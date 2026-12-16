@@ -1,0 +1,112 @@
+# GoodDub milestone log
+
+Protocol: before coding a stage, its input/output contract and failing tests exist
+(`docs/contracts/`, `tests/`); after a milestone, its DoD checks are run for real and the
+output is pasted here; if a DoD fails, the gate is fixed, never weakened.
+
+## M0 — Spike (60 s clip, CLI, measured T4 tables) — IN PROGRESS
+
+DoD items and their real, verified status:
+
+### 1. Input/output contracts + failing tests first — ✅ DONE
+
+`docs/contracts/m0.md` (stage table + DoD) was written before implementation;
+`tests/test_m0_contracts.py` (30 tests) failed against an empty `src/` tree, then the
+implementation was written. The TDD state was red before it was green:
+
+```
+$ python3 -m pytest            # before any src/gooddub code existed
+30 failed in 0.59s             # 30 failing contract tests (empty package)
+```
+
+### 2. Contract suite green on CPU (no CUDA needed) — ✅ DONE (verified twice)
+
+```
+$ python3 -m pytest
+...............................                                          [100%]
+31 passed in 8.40s
+$ python3 -m pytest
+...............................                                          [100%]
+31 passed in 8.81s
+```
+
+Environment of record: Python 3.11.2, no CUDA, no ffmpeg, no torch — the suite is
+dependency-free by design (ADR-001).
+
+### 3. Seeded golden clip runs end to end and replays byte-identically — ✅ DONE
+
+`qa/golden/m0/manifest.json` (60 s, 10 lines, seed 41231) runs through all of
+A ingest → B segment → C translate → D refs → E synth+QA → F fit → G mix → H export with
+fixture engines, and the artifact hashes match `qa/golden/m0/expected.json`:
+
+```
+$ python3 -m pytest tests/test_m0_contracts.py::test_x_m0_golden_clip_reproduces_byte_identical_outputs
+.                                                                       [100%]
+1 passed in 8.87s
+```
+
+Report card from the golden run (honest statuses: no back-ASR/embedding/BS.1770 meter in the
+fixture profile, so G1/G2/G5 are `unmeasured`, G3 is the human spot-check list):
+
+```
+| Gate | Metric | Status | Measured value | Detail |
+| --- | --- | --- | --- | --- |
+| G1 | back-transcription WER | UNMEASURED | null | no back-transcription WER measurements |
+| G2 | voice similarity | UNMEASURED | null | no sound-similarity measurements |
+| G3 | naturalness | HUMAN | {"spotcheckLines": [0, 1]} | SQUIM subjective weights are CC-BY-NC; use the human spot-check list |
+| G4 | tempo needed | PASS | {"max": 0.9, "within": 1.0} | ≤1.25x on ≥85% of lines; never >1.35x |
+| G5 | loudness / true peak | UNMEASURED | {"lufs": null, "truePeak": null} | BS.1770 LUFS/dBTP not measured |
+| G6 | timeline | PASS | {"overlaps": 0, "clippedWords": 0} | 0 overlaps, 0 clipped words |
+| G7 | human touches | PASS | {"allFixable": true, "flagged": 0, "ratio": 0.0} | ≤15% lines need a human; every flag has a fixer |
+| G8 | reproducibility | PASS | {"takes": 10, "withSeedAndSettings": 10} | 100% of takes carry seed + settings |
+```
+
+### 4. 60-s clip end to end via CLI on a real T4 + measured tables — ⛔ BLOCKED (needs T4)
+
+This development sandbox has **no CUDA device, no T4, no ffmpeg, no torch**:
+
+```
+$ nvidia-smi
+bash: nvidia-smi: command not found
+$ python3 -c "import torch"
+ModuleNotFoundError: No module named 'torch'
+```
+
+Fabricating the table would violate the measure-don't-guess law, so the table does not exist
+yet. What exists and is ready:
+
+- `notebooks/Spike.ipynb` (T4-targeted): Cell 1 pinned install (license-audited,
+  chatterbox at commit `ab55923c…` + `patches/chatterbox-v3-t4.patch`), Cell 2
+  `assert_t4_runtime` (fails on any non-T4/fp16-violating runtime), Cell 3 SHA-256-verified
+  pinned weights download, Cell 4 typed consent, Cell 5 the measured A–H run via
+  `gooddub.cli --profile real-t4`, Cell 6 renders the measured table, Cell 7 prints the
+  G1–G8 card, Cell 8 commits `docs/benchmarks/m0_t4.md` + `.jsonl`.
+- `patches/chatterbox-v3-t4.patch` verified against the pinned commit:
+
+```
+$ cd /tmp/chatterbox-inspect && git checkout ab55923c27757c90cfcc407baa57dc25a7d25217
+$ git apply --check ~/GOOD-DUB/patches/chatterbox-v3-t4.patch && echo APPLY_CHECK_OK
+APPLY_CHECK_OK
+```
+
+- `python3 -m gooddub.cli` verified to fail loudly without CUDA instead of pretending:
+
+```
+$ PYTHONPATH=src:qa python3 -m gooddub.cli --input clip.wav --out /tmp/cli-test2
+GoodDub 0.1.0-m0 profile=real-t4
+BLOCKED: missing dependency (No module named 'torch'). On Colab run notebooks/Spike.ipynb Cell 1 first; the pinned install is in constraints.txt.
+```
+
+**Exact blocker:** run `notebooks/Spike.ipynb` cells 1–8 on a Colab free T4 session, then paste
+the rendered `measurements.md` into `docs/benchmarks/m0_t4.md` and commit. M0 is not complete
+until that file exists with real numbers, and the fp16 S3Gen output has been listen-verified
+(ADR-006).
+
+### 5. Versions pinned — ✅ DONE (for code + notebook; wheels verified on PyPI)
+
+`constraints.txt` pins torch 2.6.0 / torchaudio 2.6.0 / transformers 5.2.0 / faster-whisper
+1.2.1 / ctranslate2 4.7.1 / llama-cpp-python 0.3.38 / gradio 5.49.1 / pytest 8.4.2 /
+huggingface-hub 1.3.0, chatterbox at source commit `ab55923c27757c90cfcc407baa57dc25a7d25217`,
+Perth at source commit `ff1c8ac55a976971245cdd53c18d6131ca00d993`, and model weights by
+SHA-256 (`gooddub.config.PINNED_WEIGHTS`). Deny-listed deps are named in the file and never
+installed (ADR-004).
