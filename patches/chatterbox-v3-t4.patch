@@ -1,0 +1,102 @@
+# GoodDub T4 patch for Chatterbox Multilingual V3 (M0)
+#
+# Applies cleanly to resemble-ai/chatterbox at pinned commit
+#   ab55923c27757c90cfcc407baa57dc25a7d25217
+#   (HF weights revision 5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18, MIT).
+# Watermark dependency is pinned to resemble-ai/Perth commit
+#   ff1c8ac55a976971245cdd53c18d6131ca00d993 (MIT, PerthImplicitWatermarker).
+#
+# What it does:
+#   1. pins snapshot_download to the audited HF revision instead of floating "main"
+#   2. downloads/loads s3gen_v3.pt (upstream silently mixes V3 T3 with legacy s3gen.pt)
+#   3. casts T3 and S3Gen to float16 for the free-tier T4 (Turing: no bf16, no flash-attn);
+#      the S3Tokenizer front end is explicitly kept fp32 because its mel buffers are fp32-only
+#   4. makes Conditionals/T3Cond conditioning follow fp16
+#   5. returns float32 audio to the Perth watermarker (it rejects fp16 numpy)
+#
+# Usage: git apply patches/chatterbox-v3-t4.patch  (from the chatterbox checkout root)
+# fp16 S3Gen is written upstream but flagged "FIXME (fp16 mode)"; the T4 run in
+# notebooks/Spike.ipynb must verify output audio before M0 closes.
+#
+--- a/src/chatterbox/mtl_tts.py	2026-12-16 12:52:45.562952599 +0000
++++ b/src/chatterbox/mtl_tts.py	2026-12-16 12:52:45.562952599 +0000
+@@ -130,11 +130,11 @@
+     t3: T3Cond
+     gen: dict
+ 
+-    def to(self, device):
+-        self.t3 = self.t3.to(device=device)
++    def to(self, device, dtype=None):
++        self.t3 = self.t3.to(device=device, dtype=dtype)
+         for k, v in self.gen.items():
+             if torch.is_tensor(v):
+-                self.gen[k] = v.to(device=device)
++                self.gen[k] = v.to(device=device, dtype=dtype if v.is_floating_point() else None)
+         return self
+ 
+     def save(self, fpath: Path):
+@@ -206,13 +206,14 @@
+         if "model" in t3_state.keys():
+             t3_state = t3_state["model"][0]
+         t3.load_state_dict(t3_state)
+-        t3.to(device).eval()
++        t3.to(device).to(torch.float16).eval()
+ 
+         s3gen = S3Gen()
+         s3gen.load_state_dict(
+-            torch.load(ckpt_dir / "s3gen.pt", map_location=map_location, weights_only=True)
++            torch.load(ckpt_dir / "s3gen_v3.pt", map_location=map_location, weights_only=True)
+         )
+-        s3gen.to(device).eval()
++        s3gen.to(device).to(torch.float16).eval()
++        s3gen.tokenizer.float().eval()
+ 
+         tokenizer = MTLTokenizer(
+             str(ckpt_dir / "grapheme_mtl_merged_expanded_v1.json")
+@@ -220,7 +221,7 @@
+ 
+         conds = None
+         if (builtin_voice := ckpt_dir / "conds.pt").exists():
+-            conds = Conditionals.load(builtin_voice, map_location=map_location).to(device)
++            conds = Conditionals.load(builtin_voice, map_location=map_location).to(device, dtype=torch.float16)
+ 
+         return cls(t3, s3gen, ve, tokenizer, device, conds=conds)
+ 
+@@ -243,8 +244,8 @@
+             snapshot_download(
+                 repo_id=REPO_ID,
+                 repo_type="model",
+-                revision="main",
+-                allow_patterns=["ve.pt", t3_model, "s3gen.pt", "grapheme_mtl_merged_expanded_v1.json", "conds.pt", "Cangjie5_TC.json"],
++                revision=os.getenv("GOODDUB_CHATTERBOX_REVISION", "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18"),
++                allow_patterns=["ve.pt", t3_model, "s3gen_v3.pt", "grapheme_mtl_merged_expanded_v1.json", "conds.pt", "Cangjie5_TC.json"],
+                 token=os.getenv("HF_TOKEN"),
+             )
+         )
+@@ -274,7 +275,7 @@
+             speaker_emb=ve_embed,
+             cond_prompt_speech_tokens=t3_cond_prompt_tokens,
+             emotion_adv=exaggeration * torch.ones(1, 1, 1),
+-        ).to(device=self.device)
++        ).to(device=self.device, dtype=torch.float16)
+         self.conds = Conditionals(t3_cond, s3gen_ref_dict)
+ 
+     def generate(
+@@ -309,7 +310,7 @@
+                 speaker_emb=_cond.speaker_emb,
+                 cond_prompt_speech_tokens=_cond.cond_prompt_speech_tokens,
+                 emotion_adv=exaggeration * torch.ones(1, 1, 1),
+-            ).to(device=self.device)
++            ).to(device=self.device, dtype=torch.float16)
+ 
+         # Norm and tokenize text
+         text = punc_norm(text)
+@@ -343,7 +344,7 @@
+                 speech_tokens=speech_tokens,
+                 ref_dict=self.conds.gen,
+             )
+-            wav = wav.squeeze(0).detach().cpu().numpy()
++            wav = wav.squeeze(0).detach().float().cpu().numpy()
+ 
+             # Drop the final speech token's audio: it is emitted just before
+             # EOS with degraded attention and decodes to ~40 ms of noise.

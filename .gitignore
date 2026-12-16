@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.venv/
+cache/
+projects/
+samples/*.wav
+samples/*.mp4
+docs/benchmarks/*.tmp
+*.log
+.DS_Store
