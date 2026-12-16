@@ -14,17 +14,35 @@ def assert_t4_runtime(torch_module: Any) -> bool:
     cuda = torch_module.cuda
     if not cuda.is_available():
         raise RuntimeError("real-t4 profile requires a visible CUDA GPU")
-    if bool(getattr(cuda, "is_bf16_supported", lambda: False)()):
-        raise RuntimeError("bf16 is forbidden on Turing T4; install a CUDA build without bf16 use")
+    # Identity check first: the GPU must be Turing-class (T4). Doing this before the bf16
+    # check keeps the error message truthful for non-Turing GPUs (Ampere+ would otherwise
+    # be rejected with a confusing bf16 complaint).
+    capability = getattr(cuda, "get_device_capability", None)
+    if callable(capability):
+        actual = tuple(capability(0))
+        if actual != T4["compute_capability"]:
+            raise RuntimeError(
+                f"expected T4 compute capability {T4['compute_capability']}, got {actual}; "
+                "use Runtime > Change runtime type > T4 GPU"
+            )
+    # bf16 law: forbidden on the T4 profile. torch's is_bf16_supported() defaults to
+    # including_emulation=True, which is True on a genuine T4 (software emulation, no
+    # native bf16) — so the hardware-only query is what must be checked, or every real
+    # T4 would be rejected by our own guard.
+    bf16_supported = getattr(cuda, "is_bf16_supported", None)
+    if callable(bf16_supported):
+        try:
+            hardware_bf16 = bool(bf16_supported(including_emulation=False))
+        except TypeError:
+            hardware_bf16 = bool(bf16_supported())
+        if hardware_bf16:
+            raise RuntimeError("bf16 is forbidden on Turing T4; the T4 profile is fp16-only")
     if importlib.util.find_spec("flash_attn") is not None:
         raise RuntimeError("flash-attn is forbidden on the T4 profile; use SDPA")
     backends_cuda = getattr(getattr(torch_module, "backends", None), "cuda", None)
     flash_check = getattr(backends_cuda, "is_flash_attention_available", None)
     if callable(flash_check) and bool(flash_check()):
         raise RuntimeError("PyTorch flash-attention backend is active; use SDPA")
-    capability = getattr(cuda, "get_device_capability", None)
-    if callable(capability) and tuple(capability(0)) != T4["compute_capability"]:
-        raise RuntimeError(f"expected T4 compute capability {T4['compute_capability']}, got {capability(0)}")
     return True
 
 

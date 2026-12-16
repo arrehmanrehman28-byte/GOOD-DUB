@@ -382,6 +382,10 @@ class _FakeCuda:
         return True
 
     @staticmethod
+    def is_bf16_supported(including_emulation: bool = True):
+        return False
+
+    @staticmethod
     def empty_cache():
         return None
 
@@ -396,10 +400,6 @@ class _FakeCuda:
     @staticmethod
     def synchronize():
         return None
-
-    @staticmethod
-    def is_bf16_supported():
-        return False
 
 
 class _FakeTorch:
@@ -439,6 +439,51 @@ def test_x_vram_manager_allows_only_one_heavy_model():
     assert manager.get("llm") is second
     assert manager.get("embedding") is small
     assert vram.assert_t4_runtime(_FakeTorch) is True
+
+
+def _cuda_namespace(capability, bf16_hardware, emulate_bf16=True):
+    return SimpleNamespace(
+        is_available=lambda: True,
+        get_device_capability=lambda device=0: capability,
+        # Real torch semantics: the zero-arg call defaults to including_emulation=True.
+        # On a genuine T4 (torch 2.6) that returns True while native bf16 does not exist.
+        is_bf16_supported=lambda including_emulation=True: (
+            bf16_hardware if not including_emulation else (bf16_hardware or emulate_bf16)
+        ),
+    )
+
+
+def _torch_namespace(cuda):
+    return SimpleNamespace(
+        cuda=cuda,
+        backends=SimpleNamespace(
+            cuda=SimpleNamespace(is_flash_attention_available=lambda: False)
+        ),
+    )
+
+
+def test_t4_runtime_accepts_real_t4_when_torch_reports_bf16_emulation():
+    vram = load("gooddub.vram")
+    # Colab T4, torch 2.6: cuda.is_bf16_supported() (default = including emulation) is True
+    # even though the GPU has no native bf16. The guard must accept this exact GPU.
+    torch_fake = _torch_namespace(_cuda_namespace(capability=(7, 5), bf16_hardware=False))
+    assert vram.assert_t4_runtime(torch_fake) is True
+
+
+def test_t4_runtime_rejects_non_turing_gpu_with_capability_message():
+    vram = load("gooddub.vram")
+    # Ampere+ must be rejected for being the wrong GPU, not with a misleading bf16 message.
+    torch_fake = _torch_namespace(_cuda_namespace(capability=(8, 0), bf16_hardware=True))
+    with pytest.raises(RuntimeError, match="compute capability"):
+        vram.assert_t4_runtime(torch_fake)
+
+
+def test_t4_runtime_rejects_native_bf16_even_on_turing_capability():
+    vram = load("gooddub.vram")
+    torch_fake = _torch_namespace(_cuda_namespace(capability=(7, 5), bf16_hardware=True))
+    with pytest.raises(RuntimeError, match="bf16"):
+        vram.assert_t4_runtime(torch_fake)
+
 
 
 def test_x_benchmark_records_real_environment_without_fabricating_vram(workdir: Path):
