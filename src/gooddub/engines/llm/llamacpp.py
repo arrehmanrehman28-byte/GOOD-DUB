@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from ...config import PINNED, PINNED_WEIGHTS, T4
+from ...config import PINNED, PINNED_WEIGHTS
 
 
 class LlamaCppEngine:

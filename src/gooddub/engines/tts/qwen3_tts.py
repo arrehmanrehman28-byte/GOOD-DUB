@@ -67,8 +67,9 @@ class Qwen3TTSEngine:
         self.load()
         model = self._model
         language = target_lang.lower().split("-")[0]
-        generator = torch.Generator(device="cpu")
-        generator.manual_seed(seed)
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
         with torch.inference_mode():
             wavs, sample_rate = model.generate(
                 text=[text],

@@ -33,6 +33,42 @@ $ python3 -m pytest
 Environment of record: Python 3.11.2, no CUDA, no ffmpeg, no torch — the suite is
 dependency-free by design (ADR-001).
 
+### 2b. Static bug-hunting round — ✅ DONE (one real bug found and fixed)
+
+A `pyflakes` pass over `src/`, `qa/`, `tests/` turned up noise plus one genuine wiring bug:
+the real-t4 CLI built its synthesis context with `store=None`, while `synthesize_line` reads
+`ctx.store.root` — the T4 run would have crashed with `AttributeError` on the first line, which
+the fixture tests never caught because they pass a real store. Fixed, and pinned by a new
+regression test (`test_e_synthesis_without_project_store_fails_loudly_not_with_attribute_error`).
+Also cleaned: unused imports/locals everywhere pyflakes flagged, a convoluted `studioBed`
+guard in `mix.py` replaced by one explicit rule (raise when music is detected and either no bed
+or no Demucs), and the Qwen3-TTS fallback now actually seeds the RNG it promised to seed.
+
+Post-round evidence:
+
+```
+$ python3 -m pytest
+................................                                         [100%]
+32 passed in 8.46s
+$ python3 -m pyflakes src/gooddub qa tests && echo PYFLAKES_CLEAN
+PYFLAKES_CLEAN
+```
+
+### 2c. Colab notebook hardening — ✅ DONE (machine-validated)
+
+The notebook was rebuilt to survive a stranger opening it in Colab with zero setup:
+
+- Cell 0 clones the GoodDub repo onto the VM (idempotent), so nothing depends on manual setup.
+- Every cell carries the nbformat-4.5 `id` field (previous version would fail strict validation).
+- Cell 8 configures a local git identity before committing the benchmark (Colab VMs ship
+  without one — the commit would previously have failed) and commits only when there is a diff.
+
+```
+$ python3 - <<'PY'  # validation: JSON loads, ids unique, every code cell ast-parses
+notebook valid: 12 cells; all code cells compile; ids unique
+PY
+```
+
 ### 3. Seeded golden clip runs end to end and replays byte-identically — ✅ DONE
 
 `qa/golden/m0/manifest.json` (60 s, 10 lines, seed 41231) runs through all of

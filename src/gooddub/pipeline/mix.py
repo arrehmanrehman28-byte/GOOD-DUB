@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, Sequence
 
 from ..audio import PCM, mix_into, true_peak_4x_dbfs
@@ -79,11 +77,10 @@ def mix_timeline(
     pyloudnorm: Any = None,
 ) -> MixResult:
     active = settings or MixSettings()
-    if active.mix_mode == "studioBed" and (music_detected or active.mix_mode == "studioBed") and not demucs_available:
-        if bed_pcm is None or not music_detected:
-            pass
-        else:
-            raise BedUnavailableError("studioBed requires Demucs no_vocals bed; use replace or dubOnly instead")
+    if active.mix_mode == "studioBed" and music_detected and (bed_pcm is None or not demucs_available):
+        raise BedUnavailableError(
+            "studioBed requires a Demucs no_vocals bed when music is detected; use replace or dubOnly instead"
+        )
     sample_rate = 48_000
     count = max(1, int(round(duration * sample_rate)))
     timeline = [0.0] * count

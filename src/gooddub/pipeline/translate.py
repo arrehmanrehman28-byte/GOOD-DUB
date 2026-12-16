@@ -178,7 +178,6 @@ def translate_lines(
     results: dict[int, TranslationResult] = {}
     for offset in range(0, len(request.lines), 12):
         batch = request.lines[offset : offset + 12]
-        batch_budgets = list(budgets[offset : offset + 12])
         for index, line in enumerate(batch, start=offset):
             cached = memory.get(str(line.get("text", "")), _context_hash(request.lines, index), glossary_hash)
             if cached is not None:

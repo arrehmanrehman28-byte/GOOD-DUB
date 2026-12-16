@@ -31,8 +31,13 @@ free Colab T4 and committed under `docs/benchmarks/`.
 
 ## Run the spike (Colab free T4)
 
-1. Clone this repo into `/content/GoodDub`.
-2. Open `notebooks/Spike.ipynb`, Runtime → T4 GPU.
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arrehmanrehman28-byte/GOOD-DUB/blob/main/notebooks/Spike.ipynb)
+
+(Badge opens the notebook from `main`; until this branch merges, open the same file from the
+branch you are on — Cell 0 clones the correct repo either way.)
+
+1. Open `notebooks/Spike.ipynb` in Colab, Runtime → T4 GPU.
+2. **Cell 0** clones the GoodDub repo onto the VM (idempotent).
 3. Cell 1 installs pinned deps + Chatterbox at the pinned commit + the T4 patch.
 4. Cell 3 downloads and SHA-256-verifies the pinned Qwen3-8B Q4_K_M GGUF and Chatterbox weights.
 5. Upload your ≤60 s clip to `/content/clip.wav`, type the consent line in cell 4.

@@ -31,7 +31,7 @@ from .pipeline.segment import SegmentRules, segment_words
 from .pipeline.synth import ConsentError, SynthesisRequest, synthesize_line
 from .pipeline.translate import TranslationRequest, budget_chars, translate_lines
 from .pipeline.voice_refs import self_reference
-from .store import checkpoint_line
+from .store import AtomicJsonStore, checkpoint_line
 from .vram import VRAMManager, assert_t4_runtime
 
 
@@ -66,7 +66,8 @@ def run_real_t4(args: argparse.Namespace) -> int:
     bus = EventBus()
     cancel = CancellationToken()
     bus.subscribe(lambda event: print(f"[{event.stage}] {event.current}/{event.total} {event.message}", flush=True))
-    ctx = SimpleNamespace(store=None, cache=StageCache(out / "cache"), bus=bus, cancel=cancel, consent=bool(args.consent))
+    store = AtomicJsonStore(out)
+    ctx = SimpleNamespace(store=store, cache=StageCache(out / "cache"), bus=bus, cancel=cancel, consent=bool(args.consent))
     if not args.consent:
         raise ConsentError(
             "consent is required: pass --consent to confirm you own or have rights to clone this audio"
@@ -142,7 +143,7 @@ def run_real_t4(args: argparse.Namespace) -> int:
             }
         )
         project_dict = project.to_dict()
-        checkpoint_line(store_like(out), project_dict, line_dict)
+        checkpoint_line(store, project_dict, line_dict)
         project_lines.append(line_dict)
         bus.emit("synth", index + 1, len(lines), f"line {line.id} take {result.take.id}")
     print(f"synth: {len(project_lines)} takes at {tts.sample_rate} Hz", flush=True)
@@ -181,12 +182,6 @@ def run_real_t4(args: argparse.Namespace) -> int:
     print(f"export: {bundle.wav} + {bundle.srt}", flush=True)
     recorder.write_markdown(out / "measurements.md")
     return 0
-
-
-def store_like(out: Path):
-    from .store import AtomicJsonStore
-
-    return AtomicJsonStore(out)
 
 
 def run_smoke(args: argparse.Namespace) -> int:

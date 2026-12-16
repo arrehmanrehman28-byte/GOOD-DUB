@@ -87,6 +87,8 @@ def _joined_audio(engine: Any, request: SynthesisRequest, chunks: Sequence[str])
 def synthesize_line(engine: Any, request: SynthesisRequest, ctx: Any) -> SynthesisResult:
     if not getattr(ctx, "consent", False):
         raise ConsentError("per-project consent is required before the first synthesis")
+    if getattr(ctx, "store", None) is None:
+        raise RuntimeError("synthesize_line requires a project store on the context (ctx.store)")
     if ctx.cancel is not None:
         ctx.cancel.check()
     settings = dict(request.settings)
@@ -116,7 +118,7 @@ def synthesize_line(engine: Any, request: SynthesisRequest, ctx: Any) -> Synthes
         pcm = _joined_audio(engine, request, chunks)
         digest = canonical_hash(payload, pcm.sha256())[:20]
         relative = Path("takes") / f"line_{request.line_id:04d}_{digest}.wav"
-        out_path = write_wav(pcm, store_root / relative)
+        write_wav(pcm, store_root / relative)
         full_settings = dict(settings)
         full_settings.update(
             {

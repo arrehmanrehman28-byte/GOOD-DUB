@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import importlib
 import json
-import math
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -184,6 +183,31 @@ def test_e_synthesis_requires_consent_and_stores_seed_settings(sample_wav: Path,
     assert first.take.seed == 41231
     assert first.take.settings["watermark"] == "perth"
     assert first.path.read_bytes() == second.path.read_bytes()
+
+
+def test_e_synthesis_without_project_store_fails_loudly_not_with_attribute_error(sample_wav: Path):
+    """Regression: the real-t4 CLI once wired ctx.store=None and crashed mid-run.
+
+    The contract suite passes a real store, so the bug only surfaced in a static scan; this
+    test pins the loud-failure behavior the survive-kill law requires.
+    """
+    synth = load("gooddub.pipeline.synth")
+    fixture = load("gooddub.engines.tts.fixture")
+    cache = load("gooddub.cache")
+    bus = load("gooddub.bus")
+    engine = fixture.FixtureTTSEngine()
+    request = synth.SynthesisRequest(
+        line_id=0,
+        text="नमस्ते",
+        target_lang="hi",
+        ref_path=sample_wav,
+        seed=41231,
+        settings={"engine": "fixture", "dtype": "diagnostic", "watermark": "perth"},
+        profile="contract-smoke",
+    )
+    ctx = SimpleNamespace(store=None, cache=cache.StageCache("/tmp"), bus=bus.EventBus(), cancel=bus.CancellationToken(), consent=True)
+    with pytest.raises(RuntimeError, match="ctx.store"):
+        synth.synthesize_line(engine, request, ctx)
 
 
 def test_e_back_wer_and_quality_score():
@@ -406,7 +430,7 @@ def test_x_vram_manager_allows_only_one_heavy_model():
     vram = load("gooddub.vram")
     released = []
     manager = vram.VRAMManager(torch_module=_FakeTorch, unload_hook=released.append)
-    first = manager.acquire("asr", lambda: object(), heavy=True)
+    manager.acquire("asr", lambda: object(), heavy=True)
     second = manager.acquire("llm", lambda: object(), heavy=True)
     assert "asr" in released
     assert manager.get("asr") is None
