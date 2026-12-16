@@ -41,7 +41,21 @@ def assert_t4_runtime(torch_module: Any) -> bool:
         raise RuntimeError("flash-attn is forbidden on the T4 profile; use SDPA")
     backends_cuda = getattr(getattr(torch_module, "backends", None), "cuda", None)
     flash_check = getattr(backends_cuda, "is_flash_attention_available", None)
-    if callable(flash_check) and bool(flash_check()):
+    enable_flash_sdp = getattr(backends_cuda, "enable_flash_sdp", None)
+    if callable(enable_flash_sdp):
+        # torch's is_flash_attention_available() reports a BUILD-TIME flag ("built with
+        # FlashAttention") — True on every CUDA build incl. Colab's, regardless of GPU.
+        # The T4 law is therefore enforced, not detected: disable the flash SDP backend
+        # process-wide (SDPA then uses mem-efficient/math kernels) and require the
+        # off-state to hold.
+        enable_flash_sdp(False)
+        flag_reader = getattr(backends_cuda, "flash_sdp_enabled", None)
+        if callable(flag_reader) and bool(flag_reader()):
+            raise RuntimeError(
+                "could not disable the PyTorch flash-attention SDP backend; "
+                "the T4 profile forbids flash-attention"
+            )
+    elif callable(flash_check) and bool(flash_check()):
         raise RuntimeError("PyTorch flash-attention backend is active; use SDPA")
     return True
 

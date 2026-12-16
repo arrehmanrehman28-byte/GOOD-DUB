@@ -485,6 +485,53 @@ def test_t4_runtime_rejects_native_bf16_even_on_turing_capability():
         vram.assert_t4_runtime(torch_fake)
 
 
+def _flash_backends(availability, enforceable=True, enforce_works=True):
+    calls = []
+
+    def enable_flash_sdp(flag):
+        calls.append(flag)
+        if enforce_works:
+            state["enabled"] = flag
+
+    state = {"enabled": True}
+    ns = SimpleNamespace(
+        is_flash_attention_available=lambda: availability,  # build-time flag, like Colab's torch
+        enable_flash_sdp=enable_flash_sdp if enforceable else None,
+        flash_sdp_enabled=lambda: state["enabled"],
+    )
+    return ns, calls
+
+
+def _torch_with_backends(backends_cuda):
+    return SimpleNamespace(cuda=_cuda_namespace(capability=(7, 5), bf16_hardware=False),
+                           backends=SimpleNamespace(cuda=backends_cuda))
+
+
+def test_t4_runtime_disables_flash_sdp_instead_of_rejecting_real_t4():
+    vram = load("gooddub.vram")
+    # Colab reality: is_flash_attention_available() is a BUILD flag — True on the T4.
+    # The guard must enforce the law (disable the flash SDP backend) and pass.
+    backends, calls = _flash_backends(availability=True, enforceable=True, enforce_works=True)
+    assert vram.assert_t4_runtime(_torch_with_backends(backends)) is True
+    assert calls == [False]
+    assert backends.flash_sdp_enabled() is False
+
+
+def test_t4_runtime_raises_when_flash_sdp_cannot_be_disabled():
+    vram = load("gooddub.vram")
+    backends, _ = _flash_backends(availability=True, enforceable=True, enforce_works=False)
+    with pytest.raises(RuntimeError, match="disable"):
+        vram.assert_t4_runtime(_torch_with_backends(backends))
+
+
+def test_t4_runtime_falls_back_to_detect_when_no_enforcement_api():
+    vram = load("gooddub.vram")
+    # Old torch without enable_flash_sdp: detection fallback must still forbid flash.
+    backends, _ = _flash_backends(availability=True, enforceable=False)
+    with pytest.raises(RuntimeError, match="flash"):
+        vram.assert_t4_runtime(_torch_with_backends(backends))
+
+
 
 def test_x_benchmark_records_real_environment_without_fabricating_vram(workdir: Path):
     bench = load("gooddub.bench")
