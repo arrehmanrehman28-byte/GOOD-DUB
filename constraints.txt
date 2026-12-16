@@ -52,7 +52,10 @@ av==16.1.0
 
 # --- TTS: Chatterbox Multilingual V3 (MIT) runtime deps (source install is --no-deps) ---
 transformers==5.2.0
-tokenizers==0.22.0
+# 0.22.0 caps huggingface-hub<1.0, which contradicts transformers 5.2.0's hub>=1.3.0 floor
+# (ResolutionImpossible on Colab, 2026-12-16). 0.22.1 lifts the cap to <2.0 and stays inside
+# transformers 5.2.0's accepted range (>=0.22.0,<=0.23.0).
+tokenizers==0.22.1
 diffusers==0.29.0
 safetensors==0.5.3
 conformer==0.3.2
