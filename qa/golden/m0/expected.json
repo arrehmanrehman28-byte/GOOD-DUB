@@ -2,7 +2,7 @@
   "dubWavSha256": "ff723500fdddb3e54c044800d5d8b3d14da0b7a4434dfb52025e36e1b54d1d1f",
   "lines": 10,
   "profile": "contract-smoke",
-  "projectJson": "ddd7c486b2d42f3536e94631b11dc9cc2d2502c083247f245be66a3565ad24e2",
+  "projectJson": "f258f7058e53b5d46df7208909714ecfd820f005a7765e6d778aa3473f778387",
   "qaReport": {
     "G1": {
       "detail": "no back-transcription WER measurements",

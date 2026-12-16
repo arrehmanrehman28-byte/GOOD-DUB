@@ -148,7 +148,12 @@ def synthesize_line(engine: Any, request: SynthesisRequest, ctx: Any) -> Synthes
     path = Path(cached["path"])
     absolute = path if path.is_absolute() else store_root / path
     if not absolute.exists():
-        raise RuntimeError(f"cached take is missing: {absolute}")
+        # Self-heal: the cache entry survived but its artifact was lost (torn Drive sync,
+        # manual delete). Re-run the producer — synthesis is deterministic, so the rewritten
+        # file is byte-identical to the one that was lost.
+        cached = producer()
+        path = Path(cached["path"])
+        absolute = path if path.is_absolute() else store_root / path
     pcm = read_wav(absolute)
     take = Take.from_dict(cached["take"])
     if ctx.bus is not None:

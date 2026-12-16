@@ -146,3 +146,72 @@ huggingface-hub 1.3.0, chatterbox at source commit `ab55923c27757c90cfcc407baa57
 Perth at source commit `ff1c8ac55a976971245cdd53c18d6131ca00d993`, and model weights by
 SHA-256 (`gooddub.config.PINNED_WEIGHTS`). Deny-listed deps are named in the file and never
 installed (ADR-004).
+
+## M1 — Phase machine, Drive store, cache, resume — COMPLETE (CPU-provable DoD)
+
+Protocol followed: `docs/contracts/m1.md` + `tests/test_m1_resume.py` written first and
+verified red (8 failed against M0-only code), then implemented, then the DoD executed for real.
+
+### 1. Contracts first, red before green — ✅ DONE
+
+```
+$ python3 -m pytest tests/test_m1_resume.py
+8 failed in 15.97s          # against M0-only code
+```
+
+### 2. Kill mid-synth → resume completes, no re-synthesis — ✅ DONE
+
+A session is killed by its own cancellation token right after line 3 of 10 finishes
+synthesizing (simulated session death). A brand-new session in the same project dir resumes:
+
+- first session: exactly 4 synthesis calls (lines 0–3), then `CancelledError` propagates;
+- resumed session: exactly **6** synthesis calls (lines 4–9 only) — completed lines are skipped
+  because their take files + checkpoints exist;
+- local LLM calls on resume: exactly 6 — once per *pending* line; checkpointed lines are never
+  re-translated.
+
+### 3. Resumed run byte-identical to uninterrupted run — ✅ DONE
+
+SHA-256 of `dub.wav`, `dub.srt`, `takes.zip`, and `project.json` from the resumed run equal
+the uninterrupted run of the same manifest:
+
+```
+$ python3 -m pytest tests/test_m1_resume.py -q
+.........                                                                [100%]
+9 passed in 35.43s
+$ python3 -m pytest -q
+.........................................                                [100%]
+41 passed in 51.20s
+$ python3 -m pyflakes src/gooddub qa tests && echo PYFLAKES_CLEAN
+PYFLAKES_CLEAN
+```
+
+### 4. Weights never on Drive + layout doctrine — ✅ DONE (enforced, not promised)
+
+`AtomicJsonStore.write` and `DriveLayout.assert_not_weights` refuse `.pt .pth .gguf
+.safetensors .bin .onnx` (`test_drive_layout_matches_doctrine`,
+`test_store_refuses_model_weights_and_recovers_from_bak`). Layout enforced:
+`{project.json, src/, refs/, takes/, out/, logs/}`.
+
+### Bugs the resume DoD flushed out (fixed, regression-tested)
+
+1. **Checkpoint accumulation bug (critical):** `checkpoint_line` merged against the caller's
+   in-memory snapshot, whose `lines` list stayed empty during the loop — every per-line
+   checkpoint silently replaced the whole list with just the current line. A kill mid-run
+   left only the last line in project.json while 4 takes sat unreferenced on disk. Invisible
+   in M0 (the final export wrote the accumulated in-memory list), exposed by resume. Fixed:
+   checkpoints merge against disk truth. Test: `test_checkpoints_accumulate_across_calls`.
+2. **Golden expected artifact encoded the bug:** the M0-era exported `project.json` had
+   `lines: []` (consequence of bug 1), and `expected.json` had hashed that broken file.
+   Regenerated from the fixed algorithm — the exported project.json now carries all 10 lines,
+   matching the "project.json is the single source of truth" doctrine.
+3. Cache self-heal: a synth cache hit whose take file was lost now re-runs the deterministic
+   producer instead of raising (`test_synthesis_self_heals_missing_take_file`).
+
+Delivered M1 code: `src/gooddub/phases.py` (ordered phase machine, persisted, resumable),
+`src/gooddub/store.py` (DriveLayout, weight refusal, `.bak` recovery, orphan pruning to
+`logs/orphans/`), `src/gooddub/resume.py` (completed/missing/pending plan), and
+`src/gooddub/runner.py` (`GoodDubSession` — one code path for fresh, killed, and resumed runs;
+`qa/golden/regression.py` now delegates to it, so the golden byte-identical test guards the
+session engine).
+
