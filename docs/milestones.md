@@ -344,3 +344,21 @@ PYFLAKES_CLEAN
 Constraint reminder (unchanged): fixture-engine audio is a labelled diagnostic tone, not a
 voice. Real-voice dubbing requires the Colab T4 run (M0's blocked benchmark table) — the video
 machinery proven here is exactly the code that run will use.
+
+## First real T4 boot — ACHIEVED (user-run Colab, 2026-12-16)
+
+Environment: Colab free tier, Python 3.13, Tesla T4. Evidence pasted by the user from
+`notebooks/GoodDub_Studio.ipynb`:
+
+- Cell 1 pinned install: completed (after ADR-009 marker pins + tokenizers 0.22.1 fix).
+- Cell 2: `T4 OK: Tesla T4` — assert_t4_runtime passed on real hardware after the two
+  guard fixes (bf16 hardware-only query; flash-SDP enforcement instead of build-flag
+  detection).
+- Qwen3-8B-Q4_K_M.gguf: 5.03 GB downloaded in 70 s (54.0 MB/s), **sha256 verified** against
+  PINNED_WEIGHTS, `GOODDUB_QWEN_GGUF` set.
+- `serve(share=True)`: Gradio Studio launched, public gradio.live URL issued (21 backend
+  functions registered).
+
+Still pending from this environment (requires an actual dub run): per-stage A–H timings,
+peak VRAM, real Chatterbox/Whisper/Qwen quality, the M0 benchmark table, and the M4
+zero-touch rate. The machinery above is the exact code those runs will exercise.
