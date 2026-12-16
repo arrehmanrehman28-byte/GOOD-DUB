@@ -297,3 +297,50 @@ PYFLAKES_CLEAN
 Real-T4 caveat (unchanged from M0): the UI defaults to the `real-t4` engine factories; timing
 on an actual T4 is produced by running the Studio on Colab — no T4 numbers are claimed here.
 
+
+## M2.5 — Real video in, dubbed MP4 out — COMPLETE (proven with actual encoded files)
+
+Trigger: "make it actually dub video." The gap was that video required an ffmpeg binary on
+PATH; now the toolchain resolves at runtime (ADR-008) and the session handles video sources.
+
+Protocol followed: `docs/contracts/m2b-video.md` + `tests/test_m2_video.py` written first and
+verified red (6 failed, `ModuleNotFoundError: gooddub.engines.media`), then implemented.
+
+```
+$ python3 -m pytest tests/test_m2_video.py -q
+......                                                                   [100%]
+6 passed
+```
+
+### Proven for real, in this sandbox (no system ffmpeg, no CUDA):
+
+- A **real MP4** (libx264 video + AAC tone audio, encoded via the av-bundled ffmpeg libs)
+  goes into `GoodDubSession(source_path=...)`; the session extracts the audio track itself
+  (deterministic bytes), dubs through the fixture engines, and muxes **`out/dub.mp4`**:
+  verified streams = `[video: h264 (copied, same codec as source), audio: aac,
+  subtitle: mov_text (Hindi SRT)]`, container metadata `comment=AI-dubbed by GoodDub; …`.
+- Probe, extraction, and muxing all work with **no ffprobe/ffmpeg on PATH** (av/imageio-ffmpeg
+  fallbacks); the loud-failure contract raises a named `RuntimeError` when nothing is available.
+- One CLI/Studio path: `gooddub.cli --input clip.mp4` and the Studio's dropped file both route
+  through the same session; Studio preview/regenerate behavior unchanged.
+
+### Bugs found by the video DoD (fixed):
+
+1. The SRT "AI-dubbed" header line was **not valid SRT** (text outside a cue) — strict demuxers
+   (ffmpeg 4.2.2) reject the whole file. The attribution is now a proper first cue, which also
+   makes players display the label (better doctrine fit). Golden `expected.json` regenerated.
+2. `probe_media` hard-required an ffprobe binary; now falls back to the av-bundled libs.
+
+Full-suite evidence after M2.5:
+
+```
+$ python3 -m pytest
+...................................................................      [100%]
+67 passed
+$ python3 -m pyflakes ui src/gooddub qa tests && echo PYFLAKES_CLEAN
+PYFLAKES_CLEAN
+```
+
+Constraint reminder (unchanged): fixture-engine audio is a labelled diagnostic tone, not a
+voice. Real-voice dubbing requires the Colab T4 run (M0's blocked benchmark table) — the video
+machinery proven here is exactly the code that run will use.

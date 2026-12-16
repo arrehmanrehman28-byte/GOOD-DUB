@@ -64,7 +64,20 @@ def probe_media(path: str | Path, ffprobe_path: str | None = None) -> MediaInfo:
         return MediaInfo(str(media), "audio", duration, rate, channels, _sha256(media), {})
     binary = ffprobe_path or shutil.which("ffprobe")
     if binary is None:
-        raise RuntimeError(f"ffprobe is required to inspect {media}; install ffmpeg or provide ffprobe_path")
+        # No ffprobe binary: fall back to the av-bundled ffmpeg libs (pinned dependency of
+        # faster-whisper), so probing works on bare machines too.
+        from ..engines.media import probe_video
+
+        probed = probe_video(media)
+        return MediaInfo(
+            path=str(media),
+            kind=probed["kind"],
+            duration=probed["duration"],
+            sample_rate=0,
+            channels=0,
+            sha256=_sha256(media),
+            ffprobe=probed,
+        )
     cmd = [
         binary,
         "-v",

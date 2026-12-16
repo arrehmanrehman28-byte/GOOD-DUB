@@ -179,7 +179,12 @@ def run_real_t4(args: argparse.Namespace) -> int:
             report=report,
             out_dir=out / "out",
         )
-    print(f"export: {bundle.wav} + {bundle.srt}", flush=True)
+        dub_mp4 = None
+        if Path(args.input).suffix.lower() != ".wav":
+            from .engines.media import mux_dubbed
+
+            dub_mp4 = mux_dubbed(args.input, bundle.wav, bundle.srt, out / "out" / "dub.mp4", args.target)
+    print(f"export: {bundle.wav} + {bundle.srt}" + (f" + {dub_mp4}" if dub_mp4 else ""), flush=True)
     recorder.write_markdown(out / "measurements.md")
     return 0
 

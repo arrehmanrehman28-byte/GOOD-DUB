@@ -11,7 +11,7 @@ no NC-license weights, no speaker recognition, no silent failures.
 | --- | --- |
 | **M0 spike** — contracts, A–H pipeline, engine interfaces, T4 patch, golden regression, CLI | ✅ code complete; ⛔ measured T4 benchmark table still needs a real Colab T4 run of `notebooks/Spike.ipynb` |
 | **M1** — phase machine, Drive store, cache, resume | ✅ DoD proven: kill mid-synth → resume completes, byte-identical artifacts, no re-synthesis |
-| **M2** — Gradio 5 Studio UI, QA report card, fast-preview, one-click run | ✅ DoD proven on CPU: 5-min clip end-to-end via the UI code path, every flag has a fixer, 50-state undo, Regenerate = 1 line, guard+heartbeat+ETA |
+| **M2/M2.5** — Gradio 5 Studio UI, QA report card, fast-preview, one-click run, **real video→dubbed MP4** | ✅ DoD proven on CPU: 5-min clip end-to-end via the UI code path, every flag has a fixer, 50-state undo, Regenerate = 1 line, guard+heartbeat+ETA; real MP4 in → dubbed MP4 out (video copied, AAC, subtitle, AI-dubbed metadata) with no ffmpeg binary required |
 
 61 tests pass on CPU; pyflakes clean. Evidence in `docs/milestones.md`.
 
@@ -32,9 +32,11 @@ free Colab T4 and committed under `docs/benchmarks/`.
 [![Open Studio in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arrehmanrehman28-byte/GOOD-DUB/blob/main/notebooks/GoodDub_Studio.ipynb)
 
 **Studio (M2):** open `notebooks/GoodDub_Studio.ipynb` → Runtime → T4 GPU → run Cell 1
-(install), Cell 2 (mount Drive, verify T4 + pinned weights, launch UI). Then: drop a video,
-pick a language, tick consent, **Run**. Fast preview synthesizes 10 lines (~5 min); flagged
-lines are fixed one-click in Studio; export produces MP4-copy-ready WAV/SRT + QA card.
+(install), Cell 2 (mount Drive, verify T4 + pinned weights, launch UI). Then: drop a **video**
+(MP4/MOV/anything ffmpeg reads) or audio, pick a language, tick consent, **Run**. The session
+decodes the audio track itself, dubs it, and muxes **`out/dub.mp4`** with the video stream
+copied (never re-encoded), AAC dub, embedded subtitle track, and AI-dubbed metadata. Fast
+preview synthesizes 10 lines (~5 min); flagged lines are fixed one-click in Studio.
 
 **Spike (M0):** open `notebooks/Spike.ipynb` in Colab, Runtime → T4 GPU.
 

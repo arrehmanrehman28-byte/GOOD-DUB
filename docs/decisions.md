@@ -92,3 +92,19 @@ Short ADRs. Each one states context, decision, consequence. New decisions go on 
 - **Consequence:** `pytest` runs anywhere; the T4 notebook exercises the same contracts with
   real engines; the two can never be confused because profiles are explicit
   (`real-t4` vs `contract-smoke`) and the CLI refuses the fixture engine under `real-t4`.
+
+## ADR-008 — ffmpeg / PyAV: LGPL toolchain treated as platform runtime
+
+- **Context:** Real video dubbing needs ffmpeg (decode audio, mux MP4 with `-c:v copy`). ffmpeg
+  is LGPL-2.1+ — outside the MIT/Apache/BSD allowlist as a *library* we'd vendor. But the pinned
+  stack already depends on it transitively (faster-whisper → PyAV → bundled ffmpeg libs), and
+  Colab ships a system ffmpeg.
+- **Decision:** GoodDub never vendors, modifies, or redistributes ffmpeg. Resolution order:
+  `GOODDUB_FFMPEG` env → PATH → imageio-ffmpeg (BSD-2) bundled executable → loud error. PyAV
+  (BSD-3-Clause package) is the in-process decode fallback. This mirrors the existing CUDA
+  treatment: proprietary/LGPL platform runtime, used unmodified, never stored in the repo.
+  Written into `docs/decisions.md` so the license law stays auditable; if the project ever
+  needs strict MIT-only, the Colab platform binary path (subprocess) remains sufficient.
+- **Consequence:** Video dubbing works on Colab (apt ffmpeg), bare VMs (imageio-ffmpeg pin),
+  and dev boxes with av installed. Every failure mode is a named `RuntimeError`, never a
+  silent degradation. The video stream is always copied (`-c:v copy`), never re-encoded.

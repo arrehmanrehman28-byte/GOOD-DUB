@@ -25,11 +25,21 @@ class ExportBundle:
 
 
 def write_srt(lines: Sequence[dict[str, Any]], target_lang: str, path: str | Path, profile: str = "real-t4") -> Path:
+    """Valid SRT only: the AI-dubbed attribution is cue 1 (players display it), never a bare
+    header line — strict demuxers (ffmpeg 4.x) reject header text outside a cue."""
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
     label = "fast-preview sample, not a deliverable" if profile == "fast-preview" else "synthetic cloned voices"
-    entries = [f"AI-dubbed by GoodDub ({target_lang}, {profile}) — {label}", ""]
-    for index, line in enumerate(lines, start=1):
+    label_text = f"AI-dubbed by GoodDub ({target_lang}, {profile}) — {label}"
+    last_end = max((float(line.get("end", 0.0)) for line in lines), default=2.5)
+    label_end = max(1.0, min(2.5, last_end))
+    entries = [
+        "1",
+        f"{srt_time(0.0)} --> {srt_time(label_end)}",
+        label_text,
+        "",
+    ]
+    for index, line in enumerate(lines, start=2):
         start = float(line["start"])
         end = float(line["end"])
         text = str(line.get("translation") or line.get("text") or "").strip()

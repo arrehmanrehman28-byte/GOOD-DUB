@@ -10,6 +10,7 @@ are byte-identical to an uninterrupted run (proven by tests/test_m1_resume.py).
 from __future__ import annotations
 
 import hashlib
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
@@ -41,6 +42,7 @@ class SessionConfig:
     profile: str = "contract-smoke"
     mix_mode: str = "dubOnly"
     preview_lines: int | None = None
+    source_path: str | Path | None = None
 
 
 def _file_hash(path: Path) -> str:
@@ -103,10 +105,19 @@ class GoodDubSession:
         config = self.config
         ctx = self._ctx()
 
-        # A: ingest (idempotent; same media -> same hashes).
+        # A: ingest (idempotent; same media -> same hashes). Video sources are decoded to
+        # input.wav here, so WAV and MP4 take exactly the same path afterwards.
         input_path = self.root / "input.wav"
+        source = Path(config.source_path) if config.source_path is not None else None
         if not input_path.exists():
-            raise FileNotFoundError(f"source clip missing: {input_path}")
+            if source is None:
+                raise FileNotFoundError(f"source clip missing: {input_path} (no source_path configured)")
+            if source.suffix.lower() == ".wav":
+                shutil.copyfile(source, input_path)
+            else:
+                from .engines.media import extract_audio
+
+                extract_audio(source, input_path, rate=16_000, mono=True)
         ingest = ingest_wav(input_path, self.root / "src")
 
         # B: transcribe + segment.
@@ -250,9 +261,19 @@ class GoodDubSession:
             out_dir=self.root / "out",
             profile=config.profile,
         )
+
+        # Video sources get a dubbed MP4: video stream copied, AAC dub, AI-dubbed metadata.
+        dub_mp4 = None
+        if source is not None and source.suffix.lower() not in {".wav"}:
+            from .engines.media import mux_dubbed
+
+            dub_mp4 = mux_dubbed(
+                source, bundle.wav, bundle.srt, self.root / "out" / "dub.mp4", config.target_lang
+            )
+
         self.store.write("project.json", project_dict)
 
-        return {
+        result = {
             "profile": config.profile,
             "seed": config.seed,
             "lines": len(project_lines),
@@ -262,3 +283,7 @@ class GoodDubSession:
             "projectJson": _file_hash(bundle.project),
             "qaReport": report,
         }
+        if dub_mp4 is not None:
+            result["dubMp4"] = str(dub_mp4)
+            result["dubMp4Sha256"] = _file_hash(dub_mp4)
+        return result

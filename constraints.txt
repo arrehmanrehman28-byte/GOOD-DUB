@@ -55,6 +55,9 @@ llama-cpp-python==0.3.38
 # --- studio UI (M2+; pinned now so Cell 1 is stable) ---
 gradio==5.49.1
 
+# --- video toolchain fallbacks (ADR-008: ffmpeg itself is a platform runtime, never vendored) ---
+imageio-ffmpeg==0.5.1
+
 # --- tests / contract smoke (CPU, no CUDA required) ---
 pytest==8.4.2
 

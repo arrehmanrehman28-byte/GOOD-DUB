@@ -108,6 +108,7 @@ class StudioApp:
             seed=self.seed_base,
             profile=config_kwargs.get("profile", "real-t4"),
             preview_lines=config_kwargs.get("preview_lines"),
+            source_path=input_path,
         )
         engines = {
             name: factory()
