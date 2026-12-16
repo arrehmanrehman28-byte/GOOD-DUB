@@ -46,7 +46,8 @@ class EventBus:
         return unsubscribe
 
     def emit(self, stage: str, current: int, total: int, message: str, level: str = "info") -> ProgressEvent:
-        event = ProgressEvent(stage, current, total, message, level, time.time())
+        # perf_counter: monotonic, high-resolution — required for rate/ETA estimation.
+        event = ProgressEvent(stage, current, total, message, level, time.perf_counter())
         self.events.append(event)
         for callback in list(self._subscribers):
             callback(event)

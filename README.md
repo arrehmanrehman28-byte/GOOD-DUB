@@ -5,18 +5,15 @@ a Gradio 5 dark Studio. Every project state lives in `MyDrive/GoodDub/projects/<
 generated voice comes — with consent — from the line's own audio. No paid APIs, no paid GPUs,
 no NC-license weights, no speaker recognition, no silent failures.
 
-## Status: M0 (spike) — work in progress on branch `arena/fa9c44bf-good-dub`
+## Status: M0 ✅ (T4 table pending) · M1 ✅ · M2 ✅ — branch `arena/fa9c44bf-good-dub`
 
-| M0 deliverable | State |
+| Milestone | State |
 | --- | --- |
-| Input/output contracts + failing tests per stage | ✅ `docs/contracts/m0.md`, `tests/test_m0_contracts.py` (31 passing on CPU) |
-| Stage A–H pipeline code, typed and runnable | ✅ `src/gooddub/pipeline/*.py` |
-| Abstract engine interfaces (TTS / ASR / LLM / VAD / embeddings / emotion) | ✅ `src/gooddub/engines/*` |
-| Chatterbox V3 T4 patch (fp16 + `s3gen_v3.pt` + pinned HF revision) | ✅ `patches/chatterbox-v3-t4.patch` (verified `git apply --check` against pinned commit) |
-| Seeded golden regression, byte-identical rerun | ✅ `qa/golden/` + `test_x_m0_golden_clip_reproduces_byte_identical_outputs` |
-| CLI | ✅ `python -m gooddub.cli` (`real-t4` + `smoke` profiles) |
-| Pinned constraints + license table | ✅ `constraints.txt`, `docs/decisions.md` |
-| **Measured T4 benchmark table** | ⛔ **Blocked: needs a real T4.** `notebooks/Spike.ipynb` produces and commits it in cells 5–8. No numbers exist yet and none may be invented. |
+| **M0 spike** — contracts, A–H pipeline, engine interfaces, T4 patch, golden regression, CLI | ✅ code complete; ⛔ measured T4 benchmark table still needs a real Colab T4 run of `notebooks/Spike.ipynb` |
+| **M1** — phase machine, Drive store, cache, resume | ✅ DoD proven: kill mid-synth → resume completes, byte-identical artifacts, no re-synthesis |
+| **M2** — Gradio 5 Studio UI, QA report card, fast-preview, one-click run | ✅ DoD proven on CPU: 5-min clip end-to-end via the UI code path, every flag has a fixer, 50-state undo, Regenerate = 1 line, guard+heartbeat+ETA |
+
+61 tests pass on CPU; pyflakes clean. Evidence in `docs/milestones.md`.
 
 ## Run the contracts (any CPU box, no GPU needed)
 
@@ -32,16 +29,20 @@ free Colab T4 and committed under `docs/benchmarks/`.
 ## Run the spike (Colab free T4)
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arrehmanrehman28-byte/GOOD-DUB/blob/main/notebooks/Spike.ipynb)
+[![Open Studio in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/arrehmanrehman28-byte/GOOD-DUB/blob/main/notebooks/GoodDub_Studio.ipynb)
 
-(Badge opens the notebook from `main`; until this branch merges, open the same file from the
-branch you are on — Cell 0 clones the correct repo either way.)
+**Studio (M2):** open `notebooks/GoodDub_Studio.ipynb` → Runtime → T4 GPU → run Cell 1
+(install), Cell 2 (mount Drive, verify T4 + pinned weights, launch UI). Then: drop a video,
+pick a language, tick consent, **Run**. Fast preview synthesizes 10 lines (~5 min); flagged
+lines are fixed one-click in Studio; export produces MP4-copy-ready WAV/SRT + QA card.
 
-1. Open `notebooks/Spike.ipynb` in Colab, Runtime → T4 GPU.
-2. **Cell 0** clones the GoodDub repo onto the VM (idempotent).
-3. Cell 1 installs pinned deps + Chatterbox at the pinned commit + the T4 patch.
-4. Cell 3 downloads and SHA-256-verifies the pinned Qwen3-8B Q4_K_M GGUF and Chatterbox weights.
-5. Upload your ≤60 s clip to `/content/clip.wav`, type the consent line in cell 4.
-6. Cell 5 runs A–H; cell 6 prints the measured table; cell 7 prints the G1–G8 report card;
+**Spike (M0):** open `notebooks/Spike.ipynb` in Colab, Runtime → T4 GPU.
+
+1. **Cell 0** clones the GoodDub repo onto the VM (idempotent).
+2. Cell 1 installs pinned deps + Chatterbox at the pinned commit + the T4 patch.
+3. Cell 3 downloads and SHA-256-verifies the pinned Qwen3-8B Q4_K_M GGUF and Chatterbox weights.
+4. Upload your ≤60 s clip to `/content/clip.wav`, type the consent line in cell 4.
+5. Cell 5 runs A–H; cell 6 prints the measured table; cell 7 prints the G1–G8 report card;
    cell 8 commits `docs/benchmarks/m0_t4.md`.
 
 ```bash
@@ -52,12 +53,16 @@ PYTHONPATH=src:qa python3 -m gooddub.cli --input clip.wav --target hi --consent 
 ## Layout
 
 ```
-notebooks/Spike.ipynb          M0 spike (this milestone)
+notebooks/Spike.ipynb          M0 spike (measured T4 benchmark flow)
+notebooks/GoodDub_Studio.ipynb M2 Studio launcher (Cell 1 install + Cell 2 Drive/UI)
 src/gooddub/pipeline/          A ingest · B transcribe/segment · C translate · D voice_refs
                                E synth/qa · F fit · G mix · H export
 src/gooddub/engines/           tts/{base,chatterbox,qwen3_tts,fixture} · asr/faster_whisper
                                llm/{llamacpp,openai_compat,fixture} · vad · embeddings · emotion
 src/gooddub/                   vram.py store.py cache.py bus.py bench.py config.py models.py cli.py
+                               phases.py resume.py runner.py history.py studio.py preview.py
+                               heartbeat.py progress.py
+ui/                            gradio_app.py · theme.css · components/{line_cards,session}.py
 qa/                            gates.py report.py golden/
 tests/                         contract suite (CPU, deterministic)
 patches/                       chatterbox-v3-t4.patch

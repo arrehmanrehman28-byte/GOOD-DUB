@@ -215,3 +215,85 @@ Delivered M1 code: `src/gooddub/phases.py` (ordered phase machine, persisted, re
 `qa/golden/regression.py` now delegates to it, so the golden byte-identical test guards the
 session engine).
 
+## M2 — Studio UI, QA report card, fast-preview, one-click run — COMPLETE (CPU-provable DoD)
+
+Protocol followed: `docs/contracts/m2.md` + `tests/test_m2_studio.py` written first and verified
+red against M1-only code, then implemented, then the DoD executed for real.
+
+### 1. Contracts first, red before green — ✅ DONE
+
+The M2 test files failed against M1-only code (missing modules `gooddub.history`, `gooddub.studio`,
+`gooddub.preview`, `gooddub.heartbeat`, `gooddub.progress`, `ui.*`).
+
+### 2. One-click 5-minute run end to end — ✅ DONE (fixture engines, CPU)
+
+```
+$ python3 -m pytest tests/test_m2_studio.py::test_five_minute_clip_one_click_end_to_end
+.                                                                       [100%]
+1 passed
+```
+
+A 300-second clip runs the same `run_process_stream`/`GoodDubSession` code the Studio's Run
+button calls: 10 lines through A–H, `dub.wav` measures 300.0 s ± 0.5, and the G1–G8 report card
+lands in `out/qa_report.md`.
+
+### 3. Studio actions, fixers, undo — ✅ DONE
+
+- 50-state undo/redo with truncation semantics (`test_history_undo_redo_caps_at_50`).
+- Every one of `pipeline.fit.FIXERS`' flags has a Studio fixer; pure fixers apply immediately,
+  synthesis fixers queue a deterministic seed then regenerate
+  (`test_every_flag_has_fixer_and_fixers_apply`).
+- **Regenerate touches exactly one line**: engine-call counting proves 1 TTS call, 2 takes on
+  the target line, 1 take on every other line (`test_regenerate_synthesizes_only_that_line`).
+- Split (snaps to word boundaries, never mid-word) / merge / nudge / gain / offset / emotion /
+  notes / approve&lock all tested as pure transforms.
+
+### 4. Fast preview — ✅ DONE
+
+`preview_lines=5` synthesizes exactly 5 lines; the SRT header labels the output
+"fast-preview sample, not a deliverable" (`test_fast_preview_synthesizes_only_sample_lines`).
+
+### 5. UI builds headless, guard, heartbeat, ETA — ✅ DONE
+
+```
+$ python3 -m pytest tests/test_m2_ui.py -q
+......                                                                  [100%]
+6 passed
+```
+
+`build_app()` returns a Gradio 5 Blocks with exactly the doctrine tabs (Process / Studio /
+Export / Settings), dark `theme.css` wired into `css=`, engines injected via factories, no
+`localhost`/`127.0.0.1` anywhere in the UI sources. `SessionGuard` refuses a second Run;
+`Heartbeat` writes `logs/heartbeat.json` (ts/pid/phase); ETA is estimated from measured
+per-line event rates only (`estimate_eta` returns `None` before a rate exists).
+
+### 6. Colab notebook — ✅ DONE (machine-validated)
+
+`notebooks/GoodDub_Studio.ipynb`: Cell 1 = pinned install (+ chatterbox patch), Cell 2 =
+Drive mount to `MyDrive/GoodDub/projects`, T4 runtime assert, SHA-256-verified GGUF, Studio
+launch. Validated: 4 cells, unique ids, all code cells compile.
+
+### Bugs found while building M2 (fixed, regression-tested)
+
+1. **`shortSuggestion` was never persisted** by the session runner — the Studio's precomputed
+   shorter suggestion would have been an empty string on every card. Fixed in the runner's
+   line checkpoint; the golden `expected.json` was regenerated (the exported `project.json`
+   now carries the suggestion).
+2. ETA estimator rounded sub-millisecond rates to `0.0` — now keeps 6 decimals so small
+   measured rates are never collapsed into a fake zero.
+3. Gradio `queue` cleanup, `merge`/tempo-bias handlers wired, orphan loop-body left by an
+   earlier refactor removed (caught by compile + pyflakes).
+
+Full-suite evidence:
+
+```
+$ python3 -m pytest
+.............................................................            [100%]
+61 passed in 144.39s (0:02:24)
+$ python3 -m pyflakes ui src/gooddub qa tests && echo PYFLAKES_CLEAN
+PYFLAKES_CLEAN
+```
+
+Real-T4 caveat (unchanged from M0): the UI defaults to the `real-t4` engine factories; timing
+on an actual T4 is produced by running the Studio on Colab — no T4 numbers are claimed here.
+

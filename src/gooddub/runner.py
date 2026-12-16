@@ -40,6 +40,7 @@ class SessionConfig:
     seed: int = 41231
     profile: str = "contract-smoke"
     mix_mode: str = "dubOnly"
+    preview_lines: int | None = None
 
 
 def _file_hash(path: Path) -> str:
@@ -131,6 +132,8 @@ class GoodDubSession:
 
         plan = resume_plan(project_dict, self.root)
         completed_ids = set(plan["completed"])
+        if config.preview_lines is not None:
+            lines = lines[: config.preview_lines]
         self.bus.emit("resume", len(completed_ids), len(lines), f"{len(completed_ids)} lines already done")
 
         memory = TranslationMemory(self.root / "tm.json")
@@ -193,6 +196,7 @@ class GoodDubSession:
             line_dict.update(
                 {
                     "translation": translation.text,
+                    "shortSuggestion": translation.short,
                     "budgetChars": budget,
                     "tempo": fitted.tempo,
                     "status": "done" if not qa.flags else "flagged",
@@ -244,6 +248,7 @@ class GoodDubSession:
             target_lang=config.target_lang,
             report=report,
             out_dir=self.root / "out",
+            profile=config.profile,
         )
         self.store.write("project.json", project_dict)
 

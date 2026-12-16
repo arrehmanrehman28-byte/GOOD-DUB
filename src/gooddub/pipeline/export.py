@@ -24,10 +24,11 @@ class ExportBundle:
     takes_zip: Path
 
 
-def write_srt(lines: Sequence[dict[str, Any]], target_lang: str, path: str | Path) -> Path:
+def write_srt(lines: Sequence[dict[str, Any]], target_lang: str, path: str | Path, profile: str = "real-t4") -> Path:
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    entries = [f"AI-dubbed by GoodDub ({target_lang}) — synthetic cloned voices", ""]
+    label = "fast-preview sample, not a deliverable" if profile == "fast-preview" else "synthetic cloned voices"
+    entries = [f"AI-dubbed by GoodDub ({target_lang}, {profile}) — {label}", ""]
     for index, line in enumerate(lines, start=1):
         start = float(line["start"])
         end = float(line["end"])
@@ -96,12 +97,13 @@ def export_bundle(
     target_lang: str,
     report: dict[str, Any],
     out_dir: str | Path,
+    profile: str = "real-t4",
 ) -> ExportBundle:
     assert_report_present(report)
     root = Path(out_dir)
     root.mkdir(parents=True, exist_ok=True)
     wav = write_wav(final_pcm, root / "dub.wav")
-    srt = write_srt(lines, target_lang, root / "dub.srt")
+    srt = write_srt(lines, target_lang, root / "dub.srt", profile=profile)
     project_path = root / "project.json"
     project_path.write_text(json.dumps(project, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     qa_report = write_report(report, root / "qa_report.json")

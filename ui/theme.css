@@ -1,0 +1,30 @@
+/* GoodDub Studio — dark theme (Gradio 5 Blocks css=) */
+:root {
+  --gd-bg: #0e1117;
+  --gd-panel: #161b26;
+  --gd-accent: #4ade80;
+  --gd-warn: #fbbf24;
+  --gd-bad: #f87171;
+  --gd-text: #e6e8ee;
+}
+
+.gradio-container, body {
+  background: var(--gd-bg) !important;
+  color: var(--gd-text) !important;
+}
+
+.gd-title {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--gd-text);
+}
+
+.gd-stage-rail .stage-done { color: var(--gd-accent); font-weight: 600; }
+.gd-stage-rail .stage-active { color: var(--gd-warn); font-weight: 700; }
+.gd-stage-rail .stage-todo { color: #6b7280; }
+
+.gd-flag { color: var(--gd-warn); font-weight: 600; }
+.gd-pass { color: var(--gd-accent); font-weight: 700; }
+.gd-fail { color: var(--gd-bad); font-weight: 700; }
+
+footer { visibility: hidden; }

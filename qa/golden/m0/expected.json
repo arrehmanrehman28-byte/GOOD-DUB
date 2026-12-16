@@ -2,7 +2,7 @@
   "dubWavSha256": "ff723500fdddb3e54c044800d5d8b3d14da0b7a4434dfb52025e36e1b54d1d1f",
   "lines": 10,
   "profile": "contract-smoke",
-  "projectJson": "f258f7058e53b5d46df7208909714ecfd820f005a7765e6d778aa3473f778387",
+  "projectJson": "e2db8b82d4b33c119f1f039e43e4d8593cf646f7d61cd6dc2cfb3acc878392ae",
   "qaReport": {
     "G1": {
       "detail": "no back-transcription WER measurements",
@@ -67,6 +67,6 @@
     }
   },
   "seed": 41231,
-  "srtSha256": "3bf61d09ef11bd3c766d420d6c2af25ea16fc7dceecaa40ad726e47c542197fc",
+  "srtSha256": "311ab33df6e3e87e38b55500f8ad198723c5397542ea73cf803be45f09ef8fbd",
   "takesZipSha256": "e4c91a5c4447d59acbd05d1b0a02ddb76aefd746fcae8589a53301517b4e910b"
 }
