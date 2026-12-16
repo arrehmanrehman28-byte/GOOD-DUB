@@ -108,3 +108,28 @@ Short ADRs. Each one states context, decision, consequence. New decisions go on 
 - **Consequence:** Video dubbing works on Colab (apt ffmpeg), bare VMs (imageio-ffmpeg pin),
   and dev boxes with av installed. Every failure mode is a named `RuntimeError`, never a
   silent degradation. The video stream is always copied (`-c:v copy`), never re-encoded.
+
+## ADR-009 — Python 3.13 on Colab: numpy/onnxruntime marker pins + audioop-lts (PSF-2.0)
+
+**Date:** 2026-12-16 · **Status:** accepted
+
+Colab's runtime moved to Python 3.13 (`/usr/lib/python3.13`); the M0 pins were audited on
+3.11, so Cell 1's `pip install -r constraints.txt` failed with three root causes:
+numpy 1.26.4 and onnxruntime 1.19.2 publish no cp313 wheels (pip aborts the whole resolve),
+and Python 3.13 removed the stdlib `audioop` module that `pydub` (and therefore Perth's
+`waveform.py`) imports.
+
+**Decision:**
+1. constraints.txt splits interpreter lines with exact environment markers —
+   `numpy==1.26.4; python_version < "3.13"` / `numpy==2.2.6; python_version >= "3.13"` and
+   `onnxruntime==1.19.2` / `1.21.1` the same way. Every line stays an exact pin; numpy 2.2.6
+   is accepted by librosa 0.11.0 (`numpy>=1.22.3`, no upper bound), pyloudnorm, ctranslate2
+   4.7.1, torch/torchaudio 2.6.0 (verified cp313 wheels on PyPI).
+2. `audioop-lts==0.3.1; python_version >= "3.13"` is pinned explicitly (it restores the
+   removed stdlib module for pydub/Perth; gradio 5.49.1 already depends on it on 3.13).
+3. **License ruling:** audioop-lts is PSF-2.0 — the CPython license itself, BSD-style
+   permissive. Approved as compatible with the MIT/Apache-2.0/BSD law; not GPL, not unclear.
+4. Notebook install cells never run pip with swallowed output again: they capture stdout/
+   stderr and print the tail of the real error before raising a named failure (anti-pattern:
+   "swallowed exceptions"). Cell 1 now also `git fetch` + `reset --hard origin/<branch>` an
+   existing clone so stale /content/GoodDub checkouts can't run old pins.

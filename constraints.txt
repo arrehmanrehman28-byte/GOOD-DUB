@@ -1,4 +1,6 @@
-# GoodDub M0 pinned constraints — Python 3.11, Colab free T4 (CUDA 12.4 wheels), fp16-only.
+# GoodDub M0 pinned constraints — Python 3.11 AND 3.13 (current Colab), Colab free T4
+# (CUDA 12.4 wheels), fp16-only. Environment markers split the two interpreter lines;
+# each line is still an exact pin, so installs stay reproducible per interpreter.
 #
 # License law: every entry below is MIT / Apache-2.0 / BSD / ISC. The following are DENIED and
 # must never be installed (see docs/decisions.md ADR-004):
@@ -25,18 +27,27 @@ torchaudio==2.6.0
 triton==3.2.0
 
 # --- audio ---
-numpy==1.26.4
+# numpy 2.x is required on Python 3.13 (no 1.26 wheels exist there); librosa 0.11,
+# pyloudnorm, ctranslate2 4.7.1 and torch 2.6.0 all accept it. 3.11 keeps 1.26.4.
+numpy==1.26.4; python_version < "3.13"
+numpy==2.2.6; python_version >= "3.13"
 scipy==1.15.3
 librosa==0.11.0
 soundfile==0.13.1
 pydub==0.25.1
 PyYAML==6.0.2
 pyloudnorm==0.1.1
+# Python 3.13 removed the stdlib audioop module; pydub (and therefore Perth) imports it.
+# audioop-lts is the maintained port under PSF-2.0 — CPython's own BSD-style license,
+# approved as law-compatible (ADR-009). Gradio also depends on it on 3.13.
+audioop-lts==0.3.1; python_version >= "3.13"
 
 # --- ASR: faster-whisper large-v3-turbo int8 (Silero VAD ships inside it) ---
 faster-whisper==1.2.1
 ctranslate2==4.7.1
-onnxruntime==1.19.2
+# 1.19.2 has no cp313 wheels; 1.21.1 (MIT) does and satisfies faster-whisper's range.
+onnxruntime==1.19.2; python_version < "3.13"
+onnxruntime==1.21.1; python_version >= "3.13"
 av==16.1.0
 
 # --- TTS: Chatterbox Multilingual V3 (MIT) runtime deps (source install is --no-deps) ---
