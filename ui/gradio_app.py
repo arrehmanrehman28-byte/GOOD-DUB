@@ -581,7 +581,10 @@ def build_app(
 def serve(projects_root: str | Path = "/content/drive/MyDrive/GoodDub/projects", share: bool = False) -> gr.Blocks:
     demo = build_app(projects_root)
     demo.queue(max_size=8)
-    demo.launch(server_name="0.0.0.0", server_port=7860, share=share, show_error=True)
+    # server_port=None lets gradio scan 7860-7986 for a free port. A hardcoded 7860 turns
+    # the scan range into a single port and crashes with "Cannot find empty port in range:
+    # 7860-7860" when a previous Studio instance on the same VM still holds it.
+    demo.launch(server_name="0.0.0.0", server_port=None, share=share, show_error=True)
     return demo
 
 
